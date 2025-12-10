@@ -1,145 +1,172 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import PageLayout from './PageLayout';
+import api, { getErrorMessage } from './api';
 
-const Register = () => {
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const navigate = useNavigate();
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-
-    try {
-      const res = await axios.post('http://localhost:5000/register', {
-        username,
-        email,
-        password,
-      });
-      if (res.status === 201) {
-        navigate('/login');
-      }
-    } catch (err) {
-      setError('Registration failed. Please try again.');
-    }
-  };
-
-  const handleCopy = () => {
-    const codeText = document.getElementById('sql-code').innerText;
-    navigator.clipboard.writeText(codeText);
-    alert('SQL code copied to clipboard');
-  };
-
-  return (
-    <div className="container" style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
-      <h2 style={{ textAlign: 'center', fontSize: '2rem', color: '#007bff', marginBottom: '20px' }}>Register</h2>
-
-      {/* Navigation Menu */}
-      <nav style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <ul style={{ listStyleType: 'none', padding: '0', display: 'flex', justifyContent: 'center', gap: '20px' }}>
-          <li><Link to="/" style={menuLinkStyle}>Home</Link></li>
-          <li><Link to="/dashboard" style={menuLinkStyle}>Dashboard</Link></li>
-          <li><Link to="/login" style={menuLinkStyle}>Login</Link></li>
-          <li><Link to="/profile" style={menuLinkStyle}>Profile</Link></li>
-        </ul>
-      </nav>
-
-      {error && <p className="error" style={{ color: 'red' }}>{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Username:</label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Email:</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Password:</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
-        <button type="submit">Register</button>
-      </form>
-
-      {/* Database Setup Instructions */}
-      <div style={{ marginTop: '30px', padding: '20px', backgroundColor: '#f5f5f5', borderRadius: '8px' }}>
-        <h3 style={{ fontSize: '1.5rem', color: '#007bff', marginBottom: '15px', textAlign: 'center' }}>
-          Before Registering: Set Up the Database
-        </h3>
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          To enable the registration functionality, you must first create the required database and table in MySQL.
-          Follow these steps:
-        </p>
-
-        <ol style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555', paddingLeft: '20px' }}>
-          <li><strong>Start MySQL in XAMPP</strong>: Open XAMPP and start the MySQL module. You can use phpMyAdmin or MySQL CLI.</li>
-          <li><strong>Create the Database</strong>: 
-            <pre style={{ backgroundColor: '#f0f0f0', padding: '10px', borderRadius: '4px' }}>
-              CREATE DATABASE jwt_auth_db;
-            </pre>
-          </li>
-          <li><strong>Use the Database</strong>: 
-            <pre style={{ backgroundColor: '#f0f0f0', padding: '10px', borderRadius: '4px' }}>
-              USE jwt_auth_db;
-            </pre>
-          </li>
-          <li><strong>Create the Users Table</strong>: 
-            <pre id="sql-code" style={{ backgroundColor: '#f0f0f0', padding: '10px', borderRadius: '4px', whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
-CREATE TABLE users (
+const createTableSql = `CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(100) NOT NULL,
   email VARCHAR(100) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-            </pre>
-            <button onClick={handleCopy} style={{ marginTop: '10px', padding: '10px', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-              Copy SQL Code
+);`;
+
+const Register = () => {
+  const [form, setForm] = useState({ username: '', email: '', password: '' });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [status, setStatus] = useState({ type: '', message: '' });
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const navigate = useNavigate();
+
+  const emailRegex = useMemo(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/, []);
+
+  const validate = () => {
+    const errors = {};
+    if (form.username.trim().length < 3) {
+      errors.username = 'Pick a username with at least 3 characters.';
+    }
+    if (!emailRegex.test(form.email)) {
+      errors.email = 'Please enter a valid email address.';
+    }
+    if (form.password.length < 8) {
+      errors.password = 'Passwords must be at least 8 characters.';
+    }
+    return errors;
+  };
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setStatus({ type: '', message: '' });
+
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await api.post('/register', form);
+      setStatus({ type: 'success', message: 'Account created successfully. Redirecting you to login…' });
+      setTimeout(() => navigate('/login'), 900);
+    } catch (error) {
+      setStatus({
+        type: 'error',
+        message: getErrorMessage(error, 'Registration failed. Please check the details and try again.'),
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(createTableSql);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setStatus({
+        type: 'error',
+        message: 'Unable to copy SQL to clipboard. Copy it manually from the snippet below.',
+      });
+    }
+  };
+
+  return (
+    <PageLayout
+      title="Create your account"
+      subtitle="Register a user so you can generate JWTs, explore the dashboard, and fetch profile information securely."
+    >
+      <div className="grid-two">
+        <section className="form-card">
+          <h2 className="section-heading">Tell us about you</h2>
+          <p className="section-subtext">A few quick details and you&apos;re ready to go.</p>
+
+          {status.message && <div className={`status-banner ${status.type}`}>{status.message}</div>}
+
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="input-group">
+              <label className="input-label" htmlFor="username">
+                Username
+              </label>
+              <input
+                id="username"
+                className="input-control"
+                name="username"
+                value={form.username}
+                onChange={handleChange}
+                placeholder="Full name or handle"
+                autoComplete="username"
+              />
+              {fieldErrors.username && <span className="field-error">{fieldErrors.username}</span>}
+            </div>
+
+            <div className="input-group">
+              <label className="input-label" htmlFor="email">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                className="input-control"
+                name="email"
+                value={form.email}
+                onChange={handleChange}
+                placeholder="name@example.com"
+                autoComplete="email"
+              />
+              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+            </div>
+
+            <div className="input-group">
+              <label className="input-label" htmlFor="password">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                className="input-control"
+                name="password"
+                value={form.password}
+                onChange={handleChange}
+                placeholder="At least 8 characters"
+                autoComplete="new-password"
+              />
+              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+            </div>
+
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Creating account…' : 'Register'}
             </button>
-          </li>
-        </ol>
+          </form>
+        </section>
 
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          Once the database and table are set up, you can register users, and their data will be stored in the database.
-        </p>
+        <section className="glass-card">
+          <h2 className="section-heading">Database prerequisites</h2>
+          <p className="section-subtext">
+            Make sure your MySQL database is ready before submitting the form. The backend expects the table below to be available.
+          </p>
+          <ol className="section-subtext">
+            <li>Start MySQL (via XAMPP, Docker, etc.).</li>
+            <li>Create the database: <code>CREATE DATABASE jwt_auth_db;</code></li>
+            <li>Run the table definition:</li>
+          </ol>
+          <div className="sql-block" id="sql-code">
+            <button type="button" className="copy-btn" onClick={handleCopySql}>
+              {copied ? 'Copied!' : 'Copy'}
+            </button>
+            <pre>{createTableSql}</pre>
+          </div>
+        </section>
       </div>
-    </div>
+    </PageLayout>
   );
-};
-
-// Define the common styles for the menu links
-const menuLinkStyle = {
-  textDecoration: 'none',
-  fontSize: '1.2rem',
-  color: '#007bff',
-  padding: '10px 20px',
-  backgroundColor: '#f5f5f5',
-  borderRadius: '4px',
-  display: 'inline-block',
-  transition: 'background-color 0.3s',
-};
-
-// Add a hover effect for the links
-menuLinkStyle[':hover'] = {
-  backgroundColor: '#e0e0e0',
 };
 
 export default Register;

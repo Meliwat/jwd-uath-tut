@@ -1,70 +1,66 @@
-// This is the code for Dashboard page
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import PageLayout from './PageLayout';
+import { getDecodedToken } from './utils';
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const decoded = getDecodedToken();
+  const username = decoded?.username || 'friend';
 
-  // Log out function to clear the token and redirect to login page
   const handleLogout = () => {
-    localStorage.removeItem('token'); // Remove the JWT token
-    navigate('/login'); // Redirect to login page
+    localStorage.removeItem('token');
+    navigate('/login');
   };
 
   return (
-    <div className="container" style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
-      <h2 style={{ fontSize: '2rem', color: '#007bff', textAlign: 'center', marginBottom: '20px' }}>Dashboard</h2>
-      
-      {/* Menu - Home, Profile, Logout */}
-      <nav style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <ul style={{ listStyleType: 'none', padding: '0', display: 'flex', justifyContent: 'center', gap: '40px', alignItems: 'center' }}>
-          <li>
-            <Link to="/" style={{ textDecoration: 'none', fontSize: '1.2rem', color: '#007bff', padding: '10px 20px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
-              Home
-            </Link>
-          </li>
-          <li>
-            <Link to="/profile" style={{ textDecoration: 'none', fontSize: '1.2rem', color: '#007bff', padding: '10px 20px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
-              Profile
-            </Link>
-          </li>
-          <li>
-            <button
-              onClick={handleLogout}
-              style={{
-                fontSize: '1.2rem',
-                color: '#007bff',
-                backgroundColor: '#f5f5f5',
-                padding: '10px 20px',
-                borderRadius: '4px',
-                border: 'none',
-                cursor: 'pointer',
-                textDecoration: 'none'
-              }}
-            >
-              Logout
-            </button>
-          </li>
+    <PageLayout
+      title={`Welcome, ${username}!`}
+      subtitle="This private dashboard verifies that your JWT is valid and demonstrates how protected views work."
+      actionSlot={
+        <div style={{ display: 'flex', gap: 12 }}>
+          <Link to="/profile" className="btn btn-primary">
+            View profile
+          </Link>
+          <button type="button" onClick={handleLogout} className="btn btn-secondary">
+            Sign out
+          </button>
+        </div>
+      }
+    >
+      <div className="card-grid">
+        <article className="stat-card">
+          <p className="section-subtext">Authentication status</p>
+          <p className="stat-value">Active</p>
+          <p className="stat-label">JWT present in Authorization header</p>
+        </article>
+
+        <article className="stat-card">
+          <p className="section-subtext">Session type</p>
+          <p className="stat-value">Stateless</p>
+          <p className="stat-label">No server memory required</p>
+        </article>
+
+        <article className="stat-card">
+          <p className="section-subtext">Next step</p>
+          <p className="stat-value">Profile</p>
+          <p className="stat-label">Fetch user info via JWT</p>
+        </article>
+      </div>
+
+      <section className="glass-card" style={{ marginTop: 24 }}>
+        <h2 className="section-heading">Behind the scenes</h2>
+        <p className="section-subtext">
+          When you navigated here, the <code>PrivateRoute</code> component verified that a token exists. Protected API calls like
+          the profile endpoint also validate the signature on the backend, guaranteeing that only authorized users get data.
+        </p>
+        <ul className="section-subtext">
+          <li>The JWT lives in localStorage for simplicity (store in HTTP-only cookies in production).</li>
+          <li>The Axios client automatically injects the Authorization header so you don&apos;t have to remember it.</li>
+          <li>A logout simply removes the token and routes you back to the login page.</li>
         </ul>
-      </nav>
-
-      <p style={{ fontSize: '1.2rem', color: '#555', textAlign: 'justify', marginBottom: '20px' }}>
-        Welcome to the dashboard. You are successfully logged in. After logging in, we’ve set up the code to redirect you here. 
-        This allows you to understand how private pages can be accessed using **JWT (JSON Web Token)**.
-      </p>
-      
-      <p style={{ fontSize: '1.2rem', color: '#555', textAlign: 'justify' }}>
-        Now that you’re authenticated, you can also navigate to other private pages, like the Profile page. 
-        When you click on the **Profile** link, the website checks your JWT token to verify that you’re logged in and authorized to view the page. 
-        This process ensures that only authenticated users have access to protected areas of the site.
-      </p>
-
-      <p style={{ fontSize: '1.2rem', color: '#555', textAlign: 'justify' }}>
-        Please note that if you are not logged in and attempt to access this dashboard directly by entering the URL 
-        <strong> http://localhost:3000/dashboard </strong> in your browser, you will be redirected to the login page. 
-        This is because the website checks for a valid **JWT token** before granting access to private pages like the dashboard.
-      </p>
-    </div>
+      </section>
+    </PageLayout>
   );
 };
 

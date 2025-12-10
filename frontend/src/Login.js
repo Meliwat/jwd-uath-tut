@@ -1,113 +1,128 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
+import PageLayout from './PageLayout';
+import api, { getErrorMessage } from './api';
 
 const Login = () => {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [form, setForm] = useState({ username: '', password: '' });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [status, setStatus] = useState({ type: '', message: '' });
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
+  const validate = () => {
+    const errors = {};
+    if (!form.username.trim()) {
+      errors.username = 'Please enter a username.';
+    }
+    if (form.password.length < 6) {
+      errors.password = 'Your password should be at least 6 characters.';
+    }
+    return errors;
+  };
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setStatus({ type: '', message: '' });
+
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
 
     try {
-      const res = await axios.post('http://localhost:5000/login', { username, password });
-      localStorage.setItem('token', res.data.token); // Save JWT token in localStorage
-      navigate('/dashboard'); // Redirect to dashboard after successful login
-    } catch (err) {
-      setError('Login failed. Please try again.');
+      setLoading(true);
+      const response = await api.post('/login', form);
+      localStorage.setItem('token', response.data.token);
+      setStatus({ type: 'success', message: 'Login successful. Redirecting you now…' });
+      setTimeout(() => navigate('/dashboard'), 600);
+    } catch (error) {
+      setStatus({ type: 'error', message: getErrorMessage(error, 'Login failed. Check your credentials and try again.') });
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="container" style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto' }}>
-      <h2 style={{ textAlign: 'center', fontSize: '2rem', color: '#007bff', marginBottom: '20px' }}>Login</h2>
+    <PageLayout
+      title="Welcome back"
+      subtitle="Access the secure dashboard with your credentials. Every request is protected with your personal JWT."
+    >
+      <div className="grid-two">
+        <section className="form-card">
+          <h2 className="section-heading">Log in to continue</h2>
+          <p className="section-subtext">Use your registered credentials or create a new account if you are getting started.</p>
 
-      {/* Navigation Menu */}
-      <nav style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <ul style={{ listStyleType: 'none', padding: '0', display: 'flex', justifyContent: 'center', gap: '20px' }}>
-          <li><Link to="/" style={menuLinkStyle}>Home</Link></li>
-          <li><Link to="/dashboard" style={menuLinkStyle}>Dashboard</Link></li>
-          <li><Link to="/profile" style={menuLinkStyle}>Profile</Link></li>  {/* Replaced Login link with Profile */}
-          <li><Link to="/register" style={menuLinkStyle}>Register</Link></li>
-        </ul>
-      </nav>
+          {status.message && (
+            <div className={`status-banner ${status.type}`}>{status.message}</div>
+          )}
 
-      {error && <p className="error" style={{ color: 'red' }}>{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Username:</label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label>Password:</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
-        <button type="submit">Login</button>
-      </form>
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="input-group">
+              <label className="input-label" htmlFor="username">
+                Username
+              </label>
+              <input
+                id="username"
+                type="text"
+                name="username"
+                value={form.username}
+                onChange={handleChange}
+                className="input-control"
+                placeholder="yourname"
+                autoComplete="username"
+              />
+              {fieldErrors.username && <span className="field-error">{fieldErrors.username}</span>}
+            </div>
 
-      {/* Explanation Paragraph */}
-      <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#f5f5f5', borderRadius: '8px' }}>
-        <h3 style={{ fontSize: '1.5rem', color: '#007bff', marginBottom: '15px' }}>What Happens After You Hit Login?</h3>
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          Once you hit the login button, your credentials (username and password) are sent to the server. 
-          If the login is successful, the server generates a **JWT (JSON Web Token)**, which is then returned to the client and saved in the browser’s **localStorage**.
-        </p>
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          This **JWT** contains encrypted information about the user and serves as proof of authentication. 
-          With this token stored in the browser, every time you visit a protected page (like the **Dashboard**), 
-          the token is sent along with your request, and the server verifies whether the token is valid. 
-          If the token is valid, you’re granted access to the private page.
-        </p>
+            <div className="input-group">
+              <label className="input-label" htmlFor="password">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                name="password"
+                value={form.password}
+                onChange={handleChange}
+                className="input-control"
+                placeholder="••••••••"
+                autoComplete="current-password"
+              />
+              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+            </div>
+
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Validating…' : 'Sign in'}
+            </button>
+          </form>
+
+          <p className="section-subtext" style={{ marginTop: 18 }}>
+            New to the platform? <Link to="/register">Create an account</Link>
+          </p>
+        </section>
+
+        <section className="glass-card">
+          <h2 className="section-heading">What happens after login?</h2>
+          <p className="section-subtext">
+            We call the API, verify your credentials, and receive a signed JWT that we persist in localStorage. From this point on,
+            each protected request automatically includes the token in the Authorization header.
+          </p>
+          <ul className="section-subtext">
+            <li>Open DevTools → Application tab → Local Storage to inspect the saved token.</li>
+            <li>Use tools like <a href="https://jwt.io/" target="_blank" rel="noreferrer">jwt.io</a> to decode the claims.</li>
+            <li>Visit the Dashboard and Profile pages to see auth in action.</li>
+          </ul>
+        </section>
       </div>
-
-      {/* JWT Storage Instruction Paragraph */}
-      <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#f5f5f5', borderRadius: '8px' }}>
-        <h3 style={{ fontSize: '1.5rem', color: '#007bff', marginBottom: '15px' }}>How to Check the JWT Token on Your Local PC</h3>
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          After logging in, the JWT token is stored in your browser’s **localStorage**. You can inspect it by following these steps:
-        </p>
-        <ul style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          <li><strong>Step 1:</strong> Open your browser's **Developer Tools** by right-clicking anywhere on the page and selecting **Inspect** or by pressing `Ctrl + Shift + I` (Windows/Linux) or `Cmd + Option + I` (Mac).</li>
-          <li><strong>Step 2:</strong> Navigate to the **Application** tab (or **Storage** tab in Firefox).</li>
-          <li><strong>Step 3:</strong> In the left-hand panel, expand **Local Storage** and click on your site’s URL (e.g., `localhost`).</li>
-          <li><strong>Step 4:</strong> Look for the key labeled **"token"**. The value associated with it is your JWT token.</li>
-        </ul>
-        <p style={{ fontSize: '1.1rem', lineHeight: '1.6', color: '#555' }}>
-          You can also decode the JWT token to see its contents using tools like **[jwt.io](https://jwt.io/)** by pasting the token into their decoder.
-        </p>
-      </div>
-    </div>
+    </PageLayout>
   );
-};
-
-// Define the common styles for the menu links
-const menuLinkStyle = {
-  textDecoration: 'none',
-  fontSize: '1.2rem',
-  color: '#007bff',
-  padding: '10px 20px',
-  backgroundColor: '#f5f5f5',
-  borderRadius: '4px',
-  display: 'inline-block',
-  transition: 'background-color 0.3s',
-};
-
-// Add a hover effect for the links
-menuLinkStyle[':hover'] = {
-  backgroundColor: '#e0e0e0',
 };
 
 export default Login;

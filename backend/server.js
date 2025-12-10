@@ -29,9 +29,9 @@ db.connect(err => {
   console.log('Connected to MySQL database.');
 });
 
-// Start the server and listen on port 5000
-app.listen(5000, () => {
-  console.log('Server is running on port 5000');
+// Start the server and listen on port 3000
+app.listen(3000, () => {
+  console.log('Server is running on port 3000');
 });
 
 // User registration route
@@ -69,8 +69,14 @@ app.post('/login', (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });  // Send error response if the password does not match
     }
 
-    // Generate a JWT token with the user ID and a secret key, valid for 3 hour
-    const token = jwt.sign({ userId: user.id }, 'your_jwt_secret', { expiresIn: '3h' });
+    // Generate a JWT token with essential user details and a secret key, valid for 3 hours
+    const tokenPayload = {
+      userId: user.id,
+      username: user.username,
+      email: user.email,
+    };
+
+    const token = jwt.sign(tokenPayload, 'your_jwt_secret', { expiresIn: '3h' });
 
     // Send the JWT token as the response
     res.json({ token });
